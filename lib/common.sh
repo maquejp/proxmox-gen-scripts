@@ -71,11 +71,12 @@ prompt_text() {
   local var_name="$1"
   local prompt="$2"
   local default="${3:-}"
-  local value="${!var_name:-}"
+  local current="${!var_name:-}"
   local response=""
 
-  if [[ -n "$value" ]]; then
-    return
+  # Prefer explicit default; fall back to current value.
+  if [[ -z "$default" && -n "$current" ]]; then
+    default="$current"
   fi
 
   if ! [[ -t 0 ]]; then

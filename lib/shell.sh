@@ -157,13 +157,17 @@ configure_aliases() {
   log_info "Configuring Bash aliases..."
   [[ -f "${TEMPLATES_DIR}/aliases" ]] || error "Alias template not found: ${TEMPLATES_DIR}/aliases"
 
-  cat "${TEMPLATES_DIR}/aliases" | run_remote bash -s <<'REMOTE'
+  local encoded
+  encoded=$(base64 < "${TEMPLATES_DIR}/aliases" | tr -d '\n')
+
+  run_remote bash -s -- "$encoded" <<'REMOTE'
 set -euo pipefail
+ENCODED="$1"
 CONFIG_DIR="$HOME/.config/bash"
 ALIASES_FILE="$CONFIG_DIR/aliases"
 BASHRC="$HOME/.bashrc"
 mkdir -p "$CONFIG_DIR"
-cat > "$ALIASES_FILE"
+echo "$ENCODED" | base64 -d > "$ALIASES_FILE"
 touch "$BASHRC"
 if ! grep -Fq '# Load development aliases' "$BASHRC"; then
   cat >> "$BASHRC" <<'EOF'

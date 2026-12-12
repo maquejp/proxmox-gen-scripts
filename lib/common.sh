@@ -4,7 +4,6 @@
 # Common utilities and logging
 # ==============================================================================
 
-# Color codes (if terminal supports)
 if [[ -t 1 ]]; then
   COLOR_RESET="\033[0m"
   COLOR_RED="\033[0;31m"
@@ -39,3 +38,80 @@ error() {
   log_error "$*"
   exit 1
 }
+
+confirm() {
+  local prompt="$1"
+  local default="${2:-n}"
+  local response
+  local options
+
+  if [[ "$default" =~ ^[Yy]$ ]]; then
+    options="Y/n"
+  else
+    options="y/N"
+  fi
+
+  if [[ ! -t 0 ]]; then
+    [[ "$default" =~ ^[Yy]$ ]]
+    return
+  fi
+
+  while true; do
+    read -r -p "${prompt} [${options}]: " response
+    response="${response:-$default}"
+    case "$response" in
+      [Yy]*) return 0 ;;
+      [Nn]*) return 1 ;;
+      *) echo "Please answer yes/no." >&2 ;;
+    esac
+  done
+}
+
+prompt_text() {
+  local var_name="$1"
+  local prompt="$2"
+  local default="${3:-}"
+  local value="${!var_name:-}"
+  local response=""
+
+  if [[ -n "$value" ]]; then
+    return
+  fi
+
+  if ! [[ -t 0 ]]; then
+    if [[ -n "$default" ]]; then
+      printf -v "$var_name" '%s' "$default"
+      return
+    fi
+    error "$var_name is required"
+  fi
+
+  if [[ -n "$default" ]]; then
+    read -r -p "$prompt [$default]: " response
+    response="${response:-$default}"
+  else
+    while [[ -z "$response" ]]; do
+      read -r -p "$prompt: " response
+      if [[ -z "$response" ]]; then
+        echo "Value cannot be empty." >&2
+      fi
+    done
+  fi
+
+  printf -v "$var_name" '%s' "$response"
+}
+
+cleanup_traps=()
+add_cleanup() {
+  cleanup_traps+=("$1")
+}
+
+run_cleanups() {
+  local i
+  for ((i = ${#cleanup_traps[@]} - 1; i >= 0; i--)); do
+    eval "${cleanup_traps[i]}" || true
+  done
+  cleanup_traps=()
+}
+
+trap 'run_cleanups' EXIT INT TERM

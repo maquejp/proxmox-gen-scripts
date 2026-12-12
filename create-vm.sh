@@ -2,34 +2,69 @@
 
 set -euo pipefail
 
-LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/lib" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+LIB_DIR="${SCRIPT_DIR}/lib"
+TEMPLATES_DIR="${SCRIPT_DIR}/templates"
+
+source "${LIB_DIR}/config.sh"
 source "${LIB_DIR}/common.sh"
-source "${LIB_DIR}/default.sh"
+source "${LIB_DIR}/proxmox.sh"
+source "${LIB_DIR}/ssh.sh"
+source "${LIB_DIR}/shell.sh"
 
-# Proxmox configuration
-STORAGE="${PROXMOX_STORAGE}"
-BRIDGE="${PROXMOX_BRIDGE}"
-GATEWAY="${PROXMOX_GATEWAY}"
-MACHINE="${PROXMOX_MACHINE}"
-BIOS="${PROXMOX_BIOS}"
-CPU="${PROXMOX_CPU}"
-OS_TYPE="${PROXMOX_OS_TYPE}"
-
-# Rocky Linux image
+# Defaults (interactive, no args)
+NAME="dev"
+VMID=""
+IP=""
+CORES="${DEFAULT_CORES}"
+MEMORY="${DEFAULT_MEMORY}"
+DISK="${DEFAULT_DISK}"
 ROCKY_IMAGE="${ROCKY_IMAGE_DEFAULT}"
 
-log_info "Creating Proxmox VM with the following configuration:"
-log_info "  Storage: ${STORAGE}"
-log_info "  Bridge: ${BRIDGE}"
-log_info "  Gateway: ${GATEWAY}"
-log_info "  Machine: ${MACHINE}"
-log_info "  BIOS: ${BIOS}"
-log_info "  CPU: ${CPU}"
-log_info "  OS Type: ${OS_TYPE}"
+echo "=== Create development VM (Rocky Linux) ==="
+echo
 
-log_info "  Cores: ${CORES}"
-log_info "  Memory: ${MEMORY}"
-log_info "  Disk: ${DISK}"
+prompt_text NAME "VM name" "$NAME"
+prompt_text VMID "VM ID"
 
-log_info "  Rocky Linux image: ${ROCKY_IMAGE}"
-log_info "  Rocky Linux download URL: ${ROCKY_IMAGE_DOWNLOAD_URL}"
+DEFAULT_IP=""
+if [[ "$VMID" =~ ^[0-9]+$ ]]; then
+  DEFAULT_IP="192.168.88.${VMID}"
+fi
+prompt_text IP "Static IP" "$DEFAULT_IP"
+
+prompt_text CORES "CPU cores" "$CORES"
+prompt_text MEMORY "Memory" "$MEMORY"
+prompt_text DISK "Disk size" "$DISK"
+
+echo
+log_info "Configuration summary:"
+echo "  Name    : $NAME"
+echo "  VM ID   : $VMID"
+echo "  IP      : $IP"
+echo "  Cores   : $CORES"
+echo "  Memory  : $MEMORY"
+echo "  Disk    : $DISK"
+echo "  Storage : $PROXMOX_STORAGE"
+echo "  Bridge  : $PROXMOX_BRIDGE"
+echo "  Image   : $ROCKY_IMAGE"
+echo "  User    : $DEV_USER"
+echo
+
+confirm "Create this VM?" "y" || { echo "Cancelled."; exit 0; }
+
+provision_vm
+wait_for_ssh "$IP"
+
+VM_IP="$IP"
+setup_dev_shell
+
+echo
+log_success "Development VM ready:"
+echo "  VM ID : $VMID"
+echo "  Name  : $NAME"
+echo "  IP    : $IP"
+echo "  User  : $DEV_USER"
+echo "  SSH   : ssh ${DEV_USER}@${IP}"
+echo
+log_info "Reconnect to the VM to load the new shell configuration."

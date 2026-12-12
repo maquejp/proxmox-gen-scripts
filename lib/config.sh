@@ -34,3 +34,7 @@ ROCKY_IMAGE_DOWNLOAD_URL="https://dl.rockylinux.org/pub/rocky/10/images/x86_64/R
 
 # Shell setup
 EZA_VERSION="0.23.5"
+
+# Git defaults (project initialization)
+GIT_USER_NAME="dev"
+GIT_USER_EMAIL="dev@localhost"

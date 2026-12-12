@@ -27,7 +27,7 @@ wait_for_ssh() {
   local i
 
   remove_stale_ssh_host_key "$ip"
-  log_info "Waiting for SSH on ${DEV_USER}@${ip}..."
+  log_info "Waiting for SSH on ${DEV_USER}@${ip} (timeout ${SSH_TIMEOUT}s)..."
 
   for ((i = 1; i <= attempts; i++)); do
     if ssh \
@@ -38,12 +38,15 @@ wait_for_ssh() {
       -o ConnectTimeout=3 \
       "${DEV_USER}@${ip}" \
       true 2>/dev/null; then
+      echo
       log_success "SSH is available."
       return 0
     fi
+    printf '.'
     sleep 2
   done
 
+  echo
   error "SSH did not become available within ${SSH_TIMEOUT} seconds."
 }
 

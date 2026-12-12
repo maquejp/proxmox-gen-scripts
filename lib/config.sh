@@ -25,7 +25,7 @@ DEFAULT_DISK="20G"
 # SSH (admin key used for provisioning; no interactive SSH prompt)
 SSH_PRIVATE_KEY_ADMIN="/root/.ssh/id_ed25519_vm_admin"
 SSH_PUBLIC_KEY_ADMIN="/root/.ssh/id_ed25519_vm_admin.pub"
-SSH_TIMEOUT=60
+SSH_TIMEOUT=180
 SSH_CONNECT_TIMEOUT=5
 
 # Rocky Linux image

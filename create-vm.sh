@@ -65,6 +65,6 @@ echo "  VM ID : $VMID"
 echo "  Name  : $NAME"
 echo "  IP    : $IP"
 echo "  User  : $DEV_USER"
-echo "  SSH   : ssh ${DEV_USER}@${IP}"
+echo "  SSH   : ssh -i ${SSH_PRIVATE_KEY_ADMIN} ${DEV_USER}@${IP}"
 echo
 log_info "Reconnect to the VM to load the new shell configuration."

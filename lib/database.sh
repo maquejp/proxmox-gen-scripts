@@ -73,3 +73,40 @@ print_database_summary() {
   echo "  DB user   : $DB_USER"
   echo "  DB pass   : $DB_PASS"
 }
+
+prompt_database_optional() {
+  local project_name="$1"
+  local choice
+
+  DATABASE_ENGINE=""
+  DATABASE_VERSION=""
+  DB_NAME=""
+  DB_USER=""
+  DB_PASS=""
+
+  confirm "Provision a local database for this backend?" "n" || return 0
+
+  echo
+  echo "Database engine:"
+  echo "  1) PostgreSQL"
+  echo "  2) MariaDB"
+  echo "  3) MongoDB"
+  prompt_choice choice "Choice" 3 1
+
+  case "$choice" in
+    1)
+      DATABASE_ENGINE="postgresql"
+      prompt_postgresql_version
+      ;;
+    2)
+      DATABASE_ENGINE="mariadb"
+      prompt_mariadb_version
+      ;;
+    3)
+      DATABASE_ENGINE="mongodb"
+      prompt_mongodb_version
+      ;;
+  esac
+
+  set_database_credentials "$project_name"
+}

@@ -62,6 +62,26 @@ cd "$PROJECT_DIR"
 
 chmod +x mvnw
 
+mkdir -p "src/main/java/com/example/app"
+
+cat > "src/main/java/com/example/app/ApiController.java" <<'EOF'
+package com.example.app;
+
+import java.util.Map;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+public class ApiController {
+
+  @GetMapping("/")
+  public Map<String, String> index() {
+    return Map.of("message", "Spring Boot API is running");
+  }
+}
+EOF
+
 cat <<EOF | sudo tee "/etc/systemd/system/${PROJECT_NAME}.service" >/dev/null
 [Unit]
 Description=Spring Boot Backend API (${PROJECT_NAME})

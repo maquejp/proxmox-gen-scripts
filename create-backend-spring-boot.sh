@@ -100,6 +100,7 @@ VM_IP="$IP"
 setup_dev_shell
 
 install_java
+install_maven
 create_spring_boot_project "$PROJECT_NAME"
 
 if [[ -n "$DATABASE_ENGINE" ]]; then

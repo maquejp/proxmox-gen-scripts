@@ -71,8 +71,9 @@ After=network.target
 Type=simple
 User=${DEV_USER}
 WorkingDirectory=${PROJECT_DIR}
-ExecStart=${PROJECT_DIR}/mvnw spring-boot:run
+ExecStart=/usr/bin/mvn spring-boot:run
 Restart=always
+Environment=JAVA_HOME=/usr/lib/jvm/java-25-openjdk
 Environment=SERVER_PORT=8080
 
 [Install]

@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+
+# ==============================================================================
+# Database helpers and prompts
+# ==============================================================================
+
+db_identifier() {
+  local value="$1"
+  value="${value//-/_}"
+  value="${value//[^a-zA-Z0-9_]/_}"
+  printf '%s' "${value,,}"
+}
+
+set_database_credentials() {
+  local database_name="$1"
+  local slug
+  slug="$(db_identifier "$database_name")"
+
+  DB_NAME="$slug"
+  DB_USER="${slug}_user"
+  DB_PASS="${slug}_secret"
+}
+
+prompt_postgresql_version() {
+  local choice
+
+  echo
+  echo "PostgreSQL version:"
+  echo "  1) PostgreSQL 17 (Latest)"
+  echo "  2) PostgreSQL 16"
+  echo "  3) PostgreSQL 15"
+  prompt_choice choice "Choice" 3 1
+
+  case "$choice" in
+    1) DATABASE_VERSION="17" ;;
+    2) DATABASE_VERSION="16" ;;
+    3) DATABASE_VERSION="15" ;;
+  esac
+}
+
+print_database_summary() {
+  echo "  DB name   : $DB_NAME"
+  echo "  DB user   : $DB_USER"
+  echo "  DB pass   : $DB_PASS"
+}

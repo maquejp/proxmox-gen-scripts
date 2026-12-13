@@ -11,6 +11,15 @@ db_identifier() {
   printf '%s' "${value,,}"
 }
 
+database_port() {
+  case "$1" in
+    postgresql) echo "5432" ;;
+    mariadb) echo "3306" ;;
+    mongodb) echo "27017" ;;
+    *) echo "" ;;
+  esac
+}
+
 set_database_credentials() {
   local database_name="$1"
   local slug

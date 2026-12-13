@@ -82,6 +82,7 @@ the project.
 | `PROJECT_NAME` | wrapper prompt | Scaffold directory name |
 | `DATABASE_ENGINE`, `DATABASE_VERSION` | DB prompts | `postgresql`, `mariadb`, `mongodb` |
 | `DB_NAME`, `DB_USER`, `DB_PASS` | `set_database_credentials` | Derived credentials |
+| `DB_HOST`, `DB_PORT` | wrapper / `database_port` | Connection target (`127.0.0.1` + engine port) |
 
 ### `lib/config.sh`
 
@@ -169,7 +170,30 @@ Each `create_<context>_project <project_name>` function:
 - creates the project as `dev`,
 - writes a systemd unit for backends and starts it.
 
-Frontend generators intentionally leave dependency installation to you.
+Backends receive the database connection as positional arguments
+(`DATABASE_ENGINE`, `DB_NAME`, `DB_USER`, `DB_PASS`, `DB_HOST`, `DB_PORT`) and
+emit a `GET /health` route. Frontend generators intentionally leave dependency
+installation to you.
+
+### Database wiring
+
+With a local database selected, the wrapper provisions it **before** calling the
+scaffold, so the service starts with a reachable database:
+
+- Express installs only the selected driver, writes `.env` (mode `600`) and
+  reads it with `process.loadEnvFile()`.
+- Laravel writes the connection to `.env` and, for PostgreSQL/MariaDB, runs
+  `php artisan migrate`. Its `/health` uses PDO for SQL and the
+  `mongodb` PHP extension for MongoDB. Laravel keeps SQLite for its own
+  session/cache tables, so a MongoDB selection is health-check only.
+- Spring Boot asks start.spring.io for engine-specific dependencies, writes
+  `.env`, references the variables from `application.properties`, and loads
+  them through the systemd unit's `EnvironmentFile`.
+
+`/health` always answers HTTP `200` with `status: ok|degraded` and a `database`
+object (`engine`, `status: live|down|not_configured`, `host`, `port`,
+`database`, `version`, `latencyMs`, `error` when down). The password is never
+included. Each request performs a live ping; nothing is cached.
 
 ### `lib/database.sh` and `lib/db-*.sh`
 
@@ -182,8 +206,10 @@ USER   = slug + "_user"
 PASS   = slug + "_secret"
 ```
 
-`prompt_database_optional <project>` is the shared backend flow. Each
-`install_<engine> <version> <database_name>`:
+`prompt_database_optional <project>` is the shared backend flow; it sets
+`DATABASE_ENGINE`/`DATABASE_VERSION`, and the wrapper derives `DB_PORT` with
+`database_port <engine>` (5432, 3306 or 27017). `DB_HOST` defaults to
+`127.0.0.1`. Each `install_<engine> <version> <database_name>`:
 
 1. installs the engine if absent (idempotent check),
 2. calls `set_database_credentials`,
@@ -234,17 +260,24 @@ MEMORY="${DEFAULT_MEMORY}"
 DISK="${DEFAULT_DISK}"
 ROCKY_IMAGE="${ROCKY_IMAGE_DEFAULT}"
 PROJECT_NAME="<name>-app"
+DB_HOST="127.0.0.1"
+DB_PORT=""
 
 # prompts, optional database, optional Git, summary, confirmation...
+# backend wrappers set DB_PORT="$(database_port "$DATABASE_ENGINE")" when a DB is chosen
 
 provision_vm
 wait_for_ssh "$IP"
 VM_IP="$IP"
 setup_dev_shell
 install_<lang>
+
+# backends: install the chosen database before scaffolding
+install_<engine> "$DATABASE_VERSION" "$PROJECT_NAME"
+
 create_<name>_project "$PROJECT_NAME"
 
-# optional database, optional Git, final summary
+# optional Git, final summary
 ```
 
 4. Make it executable (`chmod +x`) and run `bash -n` on every touched file.

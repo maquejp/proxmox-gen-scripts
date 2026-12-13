@@ -102,8 +102,9 @@ create-*.sh
    ├─ provision_vm          qm create → importdisk → resize → Cloud-Init → start
    ├─ wait_for_ssh          admin key, up to 180 s, progress dots
    ├─ setup_dev_shell       DNF update, CRB/EPEL, git/bat/rg, eza, starship, aliases
-   ├─ runtime + scaffold    Node / PHP / Java + application files + systemd unit
+   ├─ runtime               Node / PHP / Java
    ├─ optional local DB     PostgreSQL, MariaDB or MongoDB on the same VM
+   ├─ scaffold              application files + systemd unit
    └─ optional git init     local repository only (no remote, no GitHub SSH flow)
 ```
 
@@ -123,6 +124,15 @@ create-*.sh
 
 Project files live in `/home/dev/<project>`; backend units are named after the
 project. See [docs/contexts.md](docs/contexts.md) for prompts and exact behavior.
+
+All three backends expose `GET /health`. Without a database it answers
+`{"status":"ok","database":{"engine":"none","status":"not_configured"}}`.
+With a local database it pings the engine and reports its name, host, port,
+server version and latency — never the password:
+
+```bash
+curl -s http://<VM-IP>:<port>/health
+```
 
 ## Defaults
 
@@ -194,13 +204,23 @@ Credential naming is deterministic and derived from the database/project name:
 
 These are development credentials, not secrets to reuse elsewhere.
 
-Important: app scaffolding and database provisioning are intentionally separate.
-The Express, Laravel and Spring Boot projects are **not** configured to use the
-local database automatically. Point the app at it yourself:
+When a backend opts into a local database, the script now provisions the
+database **before** scaffolding the app and wires the connection so the
+scaffold can report it:
 
-- Laravel: `.env` (`DB_CONNECTION`, `DB_HOST=127.0.0.1`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`)
-- Spring Boot: `src/main/resources/application.properties`
-- Express: whatever TypeScript DB layer you add (for example `pg`, `mysql2`, `mongodb`)
+- **Express** writes a mode-`600` `.env`, installs the matching driver
+  (`pg`, `mysql2` or `mongodb`), and reads it with Node's `process.loadEnvFile()`.
+- **Laravel** writes the connection to `.env` and runs `php artisan migrate`
+  for PostgreSQL/MariaDB. MongoDB uses the PHP extension for `/health` only;
+  Laravel's own session/cache stay on SQLite (no Laravel MongoDB package).
+- **Spring Boot** writes `.env` (loaded by the systemd `EnvironmentFile`) and
+  adds the matching starter/driver. `application.properties` references the
+  environment variables, so credentials are not committed.
+
+The `/health` endpoint reports connectivity and server version. It does not
+create models, queries or application tables beyond Laravel's default
+migrations. To point an app at a **standalone** database VM, use the same
+variables manually and set the host to that VM's IP.
 
 For a standalone database server, run the matching `create-db-*.sh` and connect
 from the app VM over the network. See [docs/contexts.md](docs/contexts.md) for
@@ -228,6 +248,11 @@ connection examples and caveats (MongoDB authentication is **not** enabled).
   credentials are not enforced. It is a development convenience, not hardened.
 - Frontends are scaffolded without installing `node_modules` (Angular uses
   `--skip-install`; Vite's creator does not install). Run `npm install` in the project.
+- `/health` always returns HTTP 200 with application-level status (`ok` or
+  `degraded`); use `database.status` to distinguish a live database from an
+  unreachable one. It checks connectivity and version, not business data.
+- Laravel's MongoDB option is health-check only: the app keeps SQLite for its own
+  session/cache tables unless you add `mongodb/laravel-mongodb` yourself.
 - No remote Git repository is configured; initialization is local only.
 - Versions pin the tools current at the time of writing; upstream changes (NodeSource,
   Remi, PGDG, start.spring.io) may require updates.

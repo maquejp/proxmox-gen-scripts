@@ -14,6 +14,7 @@ Run everything below on the Proxmox host unless stated otherwise.
 | Service answers `404` at `/` | Scaffold has no controller/route | [Spring Boot 404](#spring-boot-returns-404) |
 | Browser cannot reach an app port | Guest or Proxmox firewall | [App port unreachable](#app-port-unreachable) |
 | MongoDB accepts connections without a password | Authorization not enabled | [MongoDB ignores credentials](#mongodb-ignores-credentials) |
+| `/health` shows `database.status: down` | Service stopped, wrong credentials, unreachable host | [Database health reports down](#database-health-reports-down) |
 | Re-run fails with "VMID already in use" / "IP already configured" / project exists | Previous VM or project still present | [Re-running a script](#re-running-a-script) |
 
 ## SSH never becomes available
@@ -271,6 +272,45 @@ This is intentional for quick local development. To enforce authentication
 
 For throwaway VMs, leaving it disabled is acceptable — just do not expose the VM
 to an untrusted network.
+
+## Database health reports down
+
+All backends answer `GET /health`. A healthy database looks like:
+
+```json
+{"status":"ok","database":{"engine":"postgresql","status":"live","host":"127.0.0.1","port":5432,"database":"devdb","version":"PostgreSQL 16.x","latencyMs":3}}
+```
+
+`{"status":"degraded","database":{"status":"down","error":"..."}}` means the app
+is up but the ping failed. Check, in order:
+
+```bash
+sudo systemctl status postgresql-<version> --no-pager   # or mariadb / mongod
+sudo ss -tulpn | grep -E '5432|3306|27017'
+curl -s http://127.0.0.1:<app-port>/health
+```
+
+- **Connection refused** → the engine is stopped or not listening on
+  `127.0.0.1`; start it and confirm the port.
+- **Authentication failed** → the `.env` credentials do not match. Re-derive
+  them (`<slug>_user` / `<slug>_secret`) or reset the password inside the
+  database. Existing users are **not** updated by a re-run.
+- **Database does not exist** → create it, or delete the VM and scaffold again.
+- **Spring Boot `degraded` while the DB is up** → the unit may not have loaded
+  `.env`. Check `systemctl show <project> -p EnvironmentFiles` and
+  `journalctl -u <project>`; `application.properties` only holds variable
+  references (`${DB_HOST}`, …), so an empty environment breaks the URL.
+
+Verify the app reads its configuration without echoing secrets:
+
+```bash
+sudo systemctl show <project>.service -p EnvironmentFiles
+sudo -u dev grep -c '^DB_PASS=' /home/dev/<project>/.env   # count only, never print
+```
+
+Temporarily stop the database to confirm the endpoint degrades cleanly, then
+start it again. `/health` always returns HTTP `200`; automation should inspect
+`status`/`database.status`, not the HTTP code.
 
 ## PostgreSQL access from inside the VM
 

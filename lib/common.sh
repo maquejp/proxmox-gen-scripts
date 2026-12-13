@@ -67,6 +67,29 @@ confirm() {
   done
 }
 
+prompt_choice() {
+  local var_name="$1"
+  local prompt="$2"
+  local max="$3"
+  local default="${4:-1}"
+  local response=""
+
+  if ! [[ -t 0 ]]; then
+    printf -v "$var_name" '%s' "$default"
+    return
+  fi
+
+  while true; do
+    read -r -p "$prompt [$default]: " response
+    response="${response:-$default}"
+    if [[ "$response" =~ ^[0-9]+$ ]] && (( response >= 1 && response <= max )); then
+      printf -v "$var_name" '%s' "$response"
+      return
+    fi
+    echo "Invalid choice. Enter a number between 1 and $max." >&2
+  done
+}
+
 prompt_text() {
   local var_name="$1"
   local prompt="$2"

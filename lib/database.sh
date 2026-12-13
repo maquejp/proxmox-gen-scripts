@@ -38,6 +38,21 @@ prompt_postgresql_version() {
   esac
 }
 
+prompt_mariadb_version() {
+  local choice
+
+  echo
+  echo "MariaDB version:"
+  echo "  1) MariaDB 11.4 (LTS)"
+  echo "  2) MariaDB 10.11 (LTS)"
+  prompt_choice choice "Choice" 2 1
+
+  case "$choice" in
+    1) DATABASE_VERSION="11.4" ;;
+    2) DATABASE_VERSION="10.11" ;;
+  esac
+}
+
 print_database_summary() {
   echo "  DB name   : $DB_NAME"
   echo "  DB user   : $DB_USER"

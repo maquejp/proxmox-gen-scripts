@@ -53,6 +53,21 @@ prompt_mariadb_version() {
   esac
 }
 
+prompt_mongodb_version() {
+  local choice
+
+  echo
+  echo "MongoDB version:"
+  echo "  1) MongoDB 8.0 (Latest)"
+  echo "  2) MongoDB 7.0"
+  prompt_choice choice "Choice" 2 1
+
+  case "$choice" in
+    1) DATABASE_VERSION="8.0" ;;
+    2) DATABASE_VERSION="7.0" ;;
+  esac
+}
+
 print_database_summary() {
   echo "  DB name   : $DB_NAME"
   echo "  DB user   : $DB_USER"

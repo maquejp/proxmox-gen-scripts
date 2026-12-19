@@ -183,7 +183,8 @@ Scaffold details:
   starter has no controllers) and an engine-specific `HealthController.java`.
 - A local database writes `.env` (mode `600`, git-ignored) with the connection
   variables. `application.properties` references those variables and the unit
-  loads them with `EnvironmentFile`, so credentials stay out of the repository.
+  loads them with `EnvironmentFile`. The file is labelled `etc_t` so systemd can
+  read it under SELinux; credentials stay out of the repository.
 - Installs Maven system-wide and runs the service with `/usr/bin/mvn`
   (see [SELinux note](troubleshooting.md#systemd-service-fails-with-203exec)).
 - Unit sets `JAVA_HOME=/usr/lib/jvm/java-25-openjdk`, `SERVER_PORT=8080`,

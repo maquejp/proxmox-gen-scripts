@@ -213,7 +213,8 @@ PASS   = slug + "_secret"
 
 1. installs the engine if absent (idempotent check),
 2. calls `set_database_credentials`,
-3. creates the database and user over SSH,
+3. creates the database and user over SSH (MongoDB first pings `mongod` for up
+   to 30 s so it does not race service startup),
 4. opens the engine port when `firewalld` is active.
 
 ### `lib/git.sh`

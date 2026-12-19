@@ -239,6 +239,7 @@ if [ -n "$DB_ENGINE" ]; then
     echo "DB_PASS=${DB_PASS}"
   } > .env
   chmod 600 .env
+  sudo chcon -t etc_t .env 2>/dev/null || true
 
   case "$DB_ENGINE" in
     postgresql) DB_URL="jdbc:postgresql://\${DB_HOST:127.0.0.1}:\${DB_PORT:5432}/\${DB_NAME}" ;;

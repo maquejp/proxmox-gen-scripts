@@ -10,6 +10,7 @@ Run everything below on the Proxmox host unless stated otherwise.
 | `SSH did not become available within 180 seconds` | VM still booting, Cloud-Init not applied, wrong network | [SSH never becomes available](#ssh-never-becomes-available) |
 | `Permission denied (publickey)` | Plain `ssh` without the admin key | [SSH permission denied](#ssh-permission-denied-publickey) |
 | `status=203/EXEC` for a service | SELinux blocks executing a file under `/home` | [Systemd service fails with 203/EXEC](#systemd-service-fails-with-203exec) |
+| `Failed to load environment files: Permission denied` | SELinux cannot read `.env` under `/home` | [Spring Boot env file permission denied](#spring-boot-env-file-permission-denied) |
 | DNF fails with a missing cache RPM | Transient cache race | [DNF errors](#dnf-errors) |
 | Service answers `404` at `/` | Scaffold has no controller/route | [Spring Boot 404](#spring-boot-returns-404) |
 | Browser cannot reach an app port | Guest or Proxmox firewall | [App port unreachable](#app-port-unreachable) |
@@ -131,6 +132,35 @@ Fixes, in order of preference:
 
 Express and Laravel work because their units execute `/usr/bin/npm` and
 `/usr/bin/php`, not project files.
+
+## Spring Boot env file permission denied
+
+If the Spring Boot unit logs:
+
+```text
+Failed to load environment files: Permission denied
+Failed to spawn 'start' task: Permission denied
+Failed with result 'resources'
+```
+
+systemd cannot read `/home/dev/<project>/.env` because SELinux labels files
+under `/home` as `user_home_t`. The scaffold now relabels the file to `etc_t`
+so the `EnvironmentFile` directive works. For an existing VM:
+
+```bash
+sudo chcon -t etc_t /home/dev/<project>/.env
+sudo systemctl daemon-reload
+sudo systemctl restart <project>.service
+```
+
+Confirm with:
+
+```bash
+sudo systemctl status <project>.service --no-pager
+curl -s http://127.0.0.1:8080/health
+```
+
+The password stays in the mode-`600` `.env`; only the label changes.
 
 ## DNF errors
 

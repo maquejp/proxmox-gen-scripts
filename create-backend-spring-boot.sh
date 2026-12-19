@@ -35,6 +35,8 @@ DATABASE_VERSION=""
 DB_NAME=""
 DB_USER=""
 DB_PASS=""
+DB_HOST="127.0.0.1"
+DB_PORT=""
 
 echo "=== Create Spring Boot backend VM (Rocky Linux) ==="
 echo
@@ -56,6 +58,9 @@ echo
 prompt_text PROJECT_NAME "Spring Boot project name" "$PROJECT_NAME"
 
 prompt_database_optional "$PROJECT_NAME"
+if [[ -n "$DATABASE_ENGINE" ]]; then
+  DB_PORT="$(database_port "$DATABASE_ENGINE")"
+fi
 
 INIT_GIT="y"
 if confirm "Initialize Git repository?" "y"; then
@@ -101,7 +106,6 @@ setup_dev_shell
 
 install_java
 install_maven
-create_spring_boot_project "$PROJECT_NAME"
 
 if [[ -n "$DATABASE_ENGINE" ]]; then
   case "$DATABASE_ENGINE" in
@@ -120,6 +124,8 @@ if [[ -n "$DATABASE_ENGINE" ]]; then
   esac
 fi
 
+create_spring_boot_project "$PROJECT_NAME"
+
 if [[ "$INIT_GIT" == "y" ]]; then
   initialize_git_repo "$PROJECT_NAME" "$GIT_USER_NAME" "$GIT_USER_EMAIL"
 fi
@@ -136,15 +142,20 @@ echo "  SSH      : ssh -i ${SSH_PRIVATE_KEY_ADMIN} ${DEV_USER}@${IP}"
 echo "  Project  : ${PROJECT_DIR}"
 echo "  Service  : ${PROJECT_NAME}.service"
 echo "  URL      : http://${IP}:8080"
+echo "  Health   : http://${IP}:8080/health"
 if [[ -n "$DATABASE_ENGINE" ]]; then
   echo
   log_info "Local ${DATABASE_ENGINE} database:"
   echo "  Host      : 127.0.0.1"
+  echo "  Port      : ${DB_PORT}"
   print_database_summary
 fi
 echo
 log_info "Next steps:"
 echo "  ssh -i ${SSH_PRIVATE_KEY_ADMIN} ${DEV_USER}@${IP}"
 echo "  cd ${PROJECT_DIR}"
+if [[ -n "$DATABASE_ENGINE" ]]; then
+  echo "  set -a && source .env && set +a"
+fi
 echo "  ./mvnw spring-boot:run"
 echo "  sudo systemctl status ${PROJECT_NAME}.service"

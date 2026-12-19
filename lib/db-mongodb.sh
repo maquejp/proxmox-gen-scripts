@@ -46,23 +46,39 @@ fi
 sudo systemctl enable mongod
 sudo systemctl restart mongod
 
+MONGO_SHELL=""
 if command -v mongosh >/dev/null 2>&1; then
-  mongosh "$DB_NAME" --eval "
-    db.createUser({
-      user: '$DB_USER',
-      pwd: '$DB_PASS',
-      roles: [{ role: 'dbOwner', db: '$DB_NAME' }]
-    })
-  " || echo "MongoDB user may already exist."
-else
-  mongo "$DB_NAME" --eval "
-    db.createUser({
-      user: '$DB_USER',
-      pwd: '$DB_PASS',
-      roles: [{ role: 'dbOwner', db: '$DB_NAME' }]
-    })
-  " || echo "MongoDB user may already exist."
+  MONGO_SHELL="mongosh"
+elif command -v mongo >/dev/null 2>&1; then
+  MONGO_SHELL="mongo"
 fi
+
+if [ -z "$MONGO_SHELL" ]; then
+  echo "MongoDB shell not found (mongosh/mongo)." >&2
+  exit 1
+fi
+
+ready=0
+for _ in $(seq 1 30); do
+  if "$MONGO_SHELL" --quiet --eval 'db.runCommand({ping:1}).ok' admin >/dev/null 2>&1; then
+    ready=1
+    break
+  fi
+  sleep 1
+done
+
+if [ "$ready" -ne 1 ]; then
+  echo "MongoDB did not become ready within 30 seconds." >&2
+  exit 1
+fi
+
+"$MONGO_SHELL" "$DB_NAME" --eval "
+  db.createUser({
+    user: '$DB_USER',
+    pwd: '$DB_PASS',
+    roles: [{ role: 'dbOwner', db: '$DB_NAME' }]
+  })
+" || echo "MongoDB user may already exist."
 
 if sudo systemctl is-active --quiet firewalld; then
   sudo firewall-cmd --add-port=27017/tcp --permanent >/dev/null 2>&1 || true

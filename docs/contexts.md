@@ -99,14 +99,21 @@ Each scaffold refuses to run if `/home/dev/<project>` already exists.
 | Service | `express-api.service` (systemd) |
 | Port | `3000` |
 | Root route | `GET /` → `{"message":"Express API is running"}` |
+| Health route | `GET /health` → database status and version |
 
 Scaffold details:
 
 - `npm init -y`, installs `express`, and dev-installs `@types/express`,
   `@types/node`, `tsx`, `typescript`.
+- With a local database, also installs only the matching driver: `pg`,
+  `mysql2` or `mongodb`.
 - `package.json` scripts: `dev` (`tsx watch src/index.ts`), `build` (`tsc`),
   `start` (`node dist/index.js`); `"type": "module"`.
 - `tsconfig.json` targets ES2022 / NodeNext.
+- Database settings live in `.env` (mode `600`, git-ignored) and are read with
+  `process.loadEnvFile()`. `.gitignore` covers `node_modules/`, `dist/`, `.env`.
+- `src/db-health.ts` performs a live ping per request and reports the server
+  version; the password is never returned.
 - Systemd unit runs `/usr/bin/npm run dev` with `PORT=3000`,
   `NODE_ENV=development`, `Restart=always`.
 
@@ -115,6 +122,7 @@ cd /home/dev/express-api
 npm run dev
 sudo systemctl status express-api.service
 curl http://127.0.0.1:3000
+curl http://127.0.0.1:3000/health
 ```
 
 ### `create-backend-laravel.sh`
@@ -127,13 +135,19 @@ curl http://127.0.0.1:3000
 | Service | `laravel-app.service` (systemd) |
 | Port | `8000` |
 | URL | `http://<VM-IP>:8000` |
+| Health route | `GET /health` → database status and version |
 
 Scaffold details:
 
 - PHP extensions: `cli`, `common`, `mbstring`, `xml`, `curl`, `zip`, `bcmath`,
   `pdo`, `opcache`, `mysqlnd`, `pgsql`, plus `unzip`.
+- With MongoDB selected, installs `php-pecl-mongodb` from the Remi `php84`
+  repository for the health check.
 - Composer is installed to `/usr/local/bin/composer` with SHA-384 signature
   verification of the installer.
+- A local database writes its connection to `.env` (mode `600`); PostgreSQL and
+  MariaDB run `php artisan migrate`. MongoDB keeps Laravel's own
+  session/cache/database tables on SQLite (no Laravel MongoDB package).
 - Systemd unit runs `/usr/bin/php artisan serve --host=0.0.0.0 --port=8000`
   with `APP_ENV=local` and `Restart=always`.
 
@@ -142,6 +156,7 @@ cd /home/dev/laravel-app
 php artisan serve --host=0.0.0.0
 sudo systemctl status laravel-app.service
 curl http://127.0.0.1:8000
+curl http://127.0.0.1:8000/health
 ```
 
 ### `create-backend-spring-boot.sh`
@@ -154,15 +169,22 @@ curl http://127.0.0.1:8000
 | Service | `spring-boot-api.service` (systemd) |
 | Port | `8080` |
 | Root route | `GET /` → `{"message":"Spring Boot API is running"}` |
+| Health route | `GET /health` → database status and version |
 
 Scaffold details:
 
 - Generates `type=maven-project`, `language=java`, `javaVersion=25`,
-  `dependencies=web`, group `com.example`, package `com.example.app`.
+  group `com.example`, package `com.example.app`.
+- Dependencies follow the database: `web` (none), `web,jdbc,postgresql`,
+  `web,jdbc,mariadb`, or `web,data-mongodb`.
 - Pinned to Spring Boot `4.1.1`; if that version is unavailable the script
   retries without `bootVersion` and uses start.spring.io's current default.
 - Adds `ApiController.java` returning the JSON status message (the plain `web`
-  starter has no controllers).
+  starter has no controllers) and an engine-specific `HealthController.java`.
+- A local database writes `.env` (mode `600`, git-ignored) with the connection
+  variables. `application.properties` references those variables and the unit
+  loads them with `EnvironmentFile`. The file is labelled `etc_t` so systemd can
+  read it under SELinux; credentials stay out of the repository.
 - Installs Maven system-wide and runs the service with `/usr/bin/mvn`
   (see [SELinux note](troubleshooting.md#systemd-service-fails-with-203exec)).
 - Unit sets `JAVA_HOME=/usr/lib/jvm/java-25-openjdk`, `SERVER_PORT=8080`,
@@ -174,6 +196,7 @@ minute:
 ```bash
 sudo journalctl -u spring-boot-api.service -f
 curl http://127.0.0.1:8080
+curl http://127.0.0.1:8080/health
 ```
 
 ## Databases
@@ -275,7 +298,8 @@ mongosh "mongodb://devdb_user:devdb_secret@<VM-IP>:27017/devdb"
 ### Local database for backends
 
 Choosing a local database in a backend script runs the same installer **on the
-backend VM**. The backend connects over `127.0.0.1`:
+backend VM**, before the application scaffold, and wires the app to it over
+`127.0.0.1`:
 
 | Engine | Host | Port |
 |---|---|---|
@@ -283,8 +307,28 @@ backend VM**. The backend connects over `127.0.0.1`:
 | MariaDB | `127.0.0.1` | 3306 |
 | MongoDB | `127.0.0.1` | 27017 |
 
-The app is **not** wired to the database: update `.env` (Laravel),
-`application.properties` (Spring Boot) or your Express DB layer manually.
+Each backend then exposes `GET /health`, which pings the engine per request:
+
+```json
+{
+  "status": "ok",
+  "database": {
+    "engine": "postgresql",
+    "status": "live",
+    "host": "127.0.0.1",
+    "port": 5432,
+    "database": "devdb",
+    "version": "PostgreSQL 16.x",
+    "latencyMs": 3
+  }
+}
+```
+
+`status` is `ok` when the database answers and `degraded` when it is `down`
+(the HTTP code stays `200`); without a database the object is
+`{"engine":"none","status":"not_configured"}`. The password is never included.
+`.env` files are mode `600` and git-ignored; connection variables are also
+documented in [internals](internals.md#database-wiring).
 
 ## Deleting a VM — `delete-vm.sh`
 

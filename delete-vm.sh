@@ -50,7 +50,7 @@ select_vm() {
     read -r -p "Enter VMID to delete [q to quit]: " vmid
     if [[ "$vmid" == "q" || "$vmid" == "Q" ]]; then
       echo "Cancelled." >&2
-      exit 0
+      return 1
     fi
     if [[ -z "$vmid" ]]; then
       echo "VMID cannot be empty." >&2
@@ -60,15 +60,16 @@ select_vm() {
       echo "VMID must be numeric." >&2
       continue
     fi
-    printf '%s\n' "$vmid"
-    return
+    VMID="$vmid"
+    return 0
   done
 }
 
 echo "=== Delete development VM ==="
 echo
 
-VMID="$(select_vm)"
+VMID=""
+select_vm || exit 0
 
 [[ "$VMID" =~ ^[0-9]+$ ]] || error "VMID must be a number."
 (( VMID >= 100 )) || error "VMID must be >= 100."
